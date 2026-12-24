@@ -19,11 +19,12 @@ try {
       { versionId: '12', versionNo: 'v1', state: 'APPROVED', approvedBy: '审核员' },
       { versionId: '13', versionNo: 'v2', state: 'DRAFT' },
     ])
+    if (/\/versions\/\d+\/documents$/.test(path) && route.request().method() === 'GET') return ok([])
     if (path === '/api/versions/12/documents') {
       if (fail) return route.fulfill({ status: 409, json: { message: '版本尚未批准' } })
       expect(route.request().postDataJSON()).toEqual({ types: ['ANALYSIS_REPORT'] })
       generated = true
-      return ok([{ documentId: '7', versionId: '12', previewUrl: '/api/documents/7/preview',
+      return ok([{ documentId: '7', versionId: '12', docType: 'ANALYSIS_REPORT', previewUrl: '/api/documents/7/preview',
         downloadUrl: '/api/documents/7/download' }])
     }
     if (path.endsWith('/preview')) return route.fulfill({ contentType: 'text/plain; charset=utf-8', body: 'v1 原文' })
@@ -35,12 +36,12 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0] + 'documents?runId=1')
   const select = page.getByLabel('需求版本')
-  const generate = page.getByRole('button', { name: '生成报告', exact: true })
+  const generate = page.getByRole('button', { name: '生成需求分析报告', exact: true })
   await select.selectOption('13')
   await expect(generate).toBeDisabled()
   await select.selectOption('12')
   await generate.click()
-  await expect(page.getByRole('link', { name: '下载 Word' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '下载' })).toBeVisible()
   expect(generated).toBe(true)
   const popupPromise = page.waitForEvent('popup')
   await page.getByRole('link', { name: '预览', exact: true }).click()
@@ -48,7 +49,7 @@ try {
   await expect(popup.locator('body')).toContainText('v1 原文')
   await popup.close()
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('link', { name: '下载 Word' }).click()
+  await page.getByRole('link', { name: '下载' }).click()
   expect((await downloadPromise).suggestedFilename()).toBe('analysis-7.docx')
   await select.selectOption('13')
   await expect(page.getByRole('link', { name: '预览', exact: true })).toHaveCount(0)
@@ -58,7 +59,7 @@ try {
   await expect(page.getByRole('alert')).toHaveText('版本尚未批准')
   await page.goto(server.resolvedUrls.local[0] + 'documents?runId=2')
   await expect(select).toHaveValue('')
-  await expect(page.getByRole('link', { name: '下载 Word' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '下载' })).toHaveCount(0)
   expect(errors).toEqual([])
   console.log('D02 browser checks passed using test-only API fixtures')
 } finally {

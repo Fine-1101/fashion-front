@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { versions } from '../../api/requirement.js'
-import { generateDocuments } from '../../api/document.js'
+import { generateDocuments, listDocuments } from '../../api/document.js'
 
 const props = defineProps({ run: Object })
 const list = ref([])
@@ -13,7 +13,10 @@ const exports = ref({})
 let request = 0
 const selected = computed(() => list.value.find(v => String(v.versionId) === selectedId.value))
 const report = computed(() => exports.value[selectedId.value])
-const otherDocuments = ['产品需求文档 PRD', '软件需求规格说明书 SRS', '需求表', '测试用例', '追踪矩阵', '变更记录']
+const documentTypes = [
+  ['ANALYSIS_REPORT', '需求分析报告'], ['PRD', '产品需求文档 PRD'], ['SRS', '软件需求规格说明书 SRS'],
+  ['REQUIREMENTS', '需求表'], ['TEST_CASES', '测试用例'], ['TRACE_MATRIX', '追踪矩阵'], ['CHANGE_LOG', '变更记录'],
+]
 
 async function load() {
   const current = ++request
@@ -34,21 +37,33 @@ async function load() {
   }
 }
 
-async function generate() {
+async function generate(types = ['ANALYSIS_REPORT']) {
   const id = selectedId.value
   const current = request
   if (generating.value || selected.value?.state !== 'APPROVED') return
   generating.value = true
   error.value = ''
   try {
-    const result = await generateDocuments(id, ['ANALYSIS_REPORT'])
-    if (current === request) exports.value[id] = result[0]
+    const result = await generateDocuments(id, types)
+    if (current === request) exports.value[id] = { ...exports.value[id], ...Object.fromEntries(result.map(r => [r.docType, r])) }
   } catch (e) {
     if (current === request) error.value = e.message
   } finally {
     generating.value = false
   }
 }
+watch(selectedId, async id => {
+  if (!id) return
+  const current = request
+  try {
+    const saved = await listDocuments(id)
+    if (current === request && id === selectedId.value) {
+      exports.value[id] = Object.fromEntries(saved.map(r => [r.docType, r]))
+    }
+  } catch (e) {
+    if (current === request && id === selectedId.value) error.value = e.message
+  }
+})
 watch(() => props.run?.runId, load, { immediate: true })
 </script>
 
@@ -69,6 +84,7 @@ watch(() => props.run?.runId, load, { immediate: true })
           {{ loading ? '加载中…' : '刷新版本' }}
         </button>
       </div>
+      <button :disabled="selected?.state !== 'APPROVED' || generating" @click="generate(documentTypes.map(d => d[0]))">一键批量生成</button>
       <p v-if="selected">审核人 {{ selected.approvedBy || '—' }}，批准时间 {{ selected.approvedAt || '—' }}</p>
       <p v-if="selected?.scopeNote">{{ selected.scopeNote }}</p>
       <p v-if="selected && selected.state !== 'APPROVED'">请在审核与发布页面批准该版本后生成。</p>
@@ -76,20 +92,15 @@ watch(() => props.run?.runId, load, { immediate: true })
       <table>
         <thead><tr><th>成果名称</th><th>版本</th><th>操作</th></tr></thead>
         <tbody>
-          <tr>
-            <td>需求分析报告</td><td>{{ selected?.versionNo || '—' }}</td>
+          <tr v-for="[type, name] in documentTypes" :key="type">
+            <td>{{ name }}</td><td>{{ selected?.versionNo || '—' }}</td>
             <td class="row wrap">
-              <button :disabled="selected?.state !== 'APPROVED' || generating" @click="generate">
-                {{ generating ? '生成中…' : '生成报告' }}
-              </button>
-              <template v-if="report">
-                <a :href="report.previewUrl" target="_blank" rel="noopener">预览</a>
-                <a :href="report.downloadUrl">下载 Word</a>
+              <button :disabled="selected?.state !== 'APPROVED' || generating" @click="generate([type])">{{ generating ? '生成中…' : '生成' + name }}</button>
+              <template v-if="report?.[type]">
+                <a :href="report[type].previewUrl" target="_blank" rel="noopener">预览</a>
+                <a :href="report[type].downloadUrl">下载</a>
               </template>
             </td>
-          </tr>
-          <tr v-for="name in otherDocuments" :key="name">
-            <td>{{ name }}</td><td>—</td><td><button disabled>待接入</button></td>
           </tr>
         </tbody>
       </table>
