@@ -58,7 +58,7 @@ watch(selectedId, async id => {
   try {
     const saved = await listDocuments(id)
     if (current === request && id === selectedId.value) {
-      exports.value[id] = Object.fromEntries(saved.map(r => [r.docType, r]))
+      exports.value[id] = { ...Object.fromEntries(saved.map(r => [r.docType, r])), ...exports.value[id] }
     }
   } catch (e) {
     if (current === request && id === selectedId.value) error.value = e.message

@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { versions } from '../../api/requirement.js'
 import * as api from '../../api/verification.js'
 import ActionForm from './ActionForm.vue'
-const props = defineProps({ run: Object })
+const props = defineProps({ run: Object, title: { type: String, default: '验证评估' } })
 const tab = ref(0)
 const versionList = ref([])
 const versionId = ref('')
@@ -95,7 +95,7 @@ function review(data) {
 
 <template>
   <div>
-    <h1>验证评估</h1>
+    <h1>{{ title }}</h1>
     <section class="card box">
       <p v-if="!run?.runId">请先打开已登记任务。</p>
       <div class="row wrap">
