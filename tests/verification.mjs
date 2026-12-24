@@ -29,8 +29,24 @@ try {
     if (path.endsWith('/cases')) { hasCase = true; return ok({ caseId: '9' }) }
     if (path.endsWith('/results')) { hasResult = true; return ok({ resultId: '8' }) }
     if (path.endsWith('/feedback')) return ok([])
-    if (path.endsWith('/evaluation')) return ok([])
-    if (path.endsWith('/metrics')) return ok([])
+    if (path.endsWith('/evaluation')) return ok([{
+      sample: { id: '1', sampleNo: 'Q-1', question: '颜色图规则', referenceAnswer: '排除主图' },
+      results: [
+        { id: '10', sampleId: '1', strategy: 'DIRECT', roundNo: 1, callId: '91', elapsedMs: 100,
+          qualityJson: JSON.stringify({ rawResponse: '直接回答示例', evidence: [], reviewed: false }) },
+        { id: '11', sampleId: '1', strategy: 'RAG', roundNo: 1, callId: '92', elapsedMs: 150,
+          qualityJson: JSON.stringify({ rawResponse: '证据回答示例', evidence: [{ chunkId: '55',
+            code: 'C04', locator: 'C04-04', cleanedText: '排除主图' }], reviewed: true,
+            supported: 1, checked: 1, correct: 1, assessed: 1, userFeedback: '可以追溯' }) },
+      ],
+    }])
+    if (path.endsWith('/metrics')) return ok(['DIRECT', 'RAG'].map((strategy, index) => ({
+      strategy, pairedSamples: 1, reviewedResults: index, elapsedMs: index ? 150 : 100,
+      supported: index, checked: index, evidenceSupportRate: index ? 1 : null,
+      correct: index, assessed: index, accuracy: index ? 1 : null,
+      totalElapsedMs: index ? 150 : 100, includedResultIds: [index ? '11' : '10'],
+    })))
+    if (path.endsWith('/calls/92')) return ok({ callId: '92', requestBody: '真实请求', responseBody: '证据回答示例' })
     throw new Error('Unexpected API ' + path)
   })
   await page.goto(server.resolvedUrls.local[0] + 'trace?runId=1')
@@ -60,6 +76,13 @@ try {
   await page.getByRole('button', { name: '同样本对照', exact: true }).click()
   await expect(page.getByLabel('人工参照（仅用于评估）', { exact: true })).toBeVisible()
   await expect(page.getByLabel('轮次', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '刷新样本与统计', exact: true }).click()
+  await expect(page.getByRole('cell', { name: '直接回答示例', exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '证据回答示例', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '查看 RAG 计算记录', exact: true }).click()
+  await expect(page.getByText('平均耗时使用总耗时 150 ms', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: '调用 92', exact: true }).click()
+  await expect(page.getByText('真实请求', { exact: false })).toBeVisible()
   expect(errors).toEqual([])
   console.log('Verification browser checks passed using test-only fixtures')
 } finally {

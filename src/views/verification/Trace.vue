@@ -1,12 +1,15 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { versions } from '../../api/requirement.js'
 import { trace } from '../../api/verification.js'
 const props = defineProps({ run: Object })
+const route = useRoute()
+const router = useRouter()
 const versionList = ref([])
 const versionId = ref('')
-const kind = ref('requirementId')
-const id = ref('')
+const kind = ref(['requirementId', 'caseId', 'chunkId'].find(k => route.query[k]) || 'requirementId')
+const id = ref(String(route.query[kind.value] || ''))
 const rows = ref([])
 const error = ref('')
 const busy = ref(false)
@@ -15,12 +18,17 @@ watch(() => props.run?.runId, async runId => {
   const current = ++sequence
   versionId.value = ''; rows.value = []; versionList.value = []; error.value = ''
   if (!runId) return
-  try { const data = await versions(runId); if (current === sequence) versionList.value = data }
+  try { const data = await versions(runId); if (current === sequence) {
+      versionList.value = data
+      const requested = String(route.query.versionId || '')
+      if (data.some(v => String(v.versionId) === requested)) versionId.value = requested
+    } }
   catch (e) { if (current === sequence) error.value = e.message }
 }, { immediate: true })
 watch([versionId, kind, id], () => { sequence++; rows.value = [] })
 async function search() {
   if (!versionId.value || !/^\d+$/.test(id.value)) { error.value = '请选择版本并输入记录 ID'; return }
+  await router.replace({ query: { runId: props.run?.runId, versionId: versionId.value, [kind.value]: id.value } })
   const current = ++sequence
   busy.value = true; error.value = ''
   try { const data = await trace(versionId.value, { [kind.value]: id.value }); if (current === sequence) rows.value = data }
@@ -47,11 +55,11 @@ async function search() {
         <blockquote v-for="s in r.sources" :key="s.chunkId">{{ s.quoteText }} — {{ s.locator }}（片段 {{ s.chunkId }}）</blockquote>
         <h3>文档章节</h3>
         <p v-if="!r.sections.length">缺文档映射</p>
-        <p v-for="s in r.sections" :key="s.documentId + s.sectionRef"><a :href="'/api/documents/' + s.documentId + '/preview'" target="_blank" rel="noopener">{{ s.docType }} {{ s.sectionRef }}</a></p>
+        <p v-for="s in r.sections" :key="s.documentId + s.sectionRef"><a :href="'/api/documents/' + s.documentId + '/preview#' + encodeURIComponent(s.sectionRef)" target="_blank" rel="noopener">{{ s.docType }} {{ s.sectionRef }}</a></p>
         <h3>验收与实测</h3>
         <p v-if="!r.tests.length">缺测试</p>
         <div v-for="t in r.tests" :key="t.caseId + t.acceptanceCode">
-          <p>测试 {{ t.caseId }}，{{ t.acceptanceCode }}，{{ t.criterion }}</p>
+          <p><RouterLink :to="{ path: '/verification', query: { runId: run?.runId, versionId: r.versionId, caseId: t.caseId } }">测试 {{ t.caseId }}</RouterLink>，{{ t.acceptanceCode }}，{{ t.criterion }}</p>
           <p v-if="!t.results.length">尚未执行</p>
           <p v-for="result in t.results" :key="result.resultId">{{ result.methodName }}，{{ result.outcome }}，{{ result.actual }}，证据 {{ result.evidencePath }}</p>
         </div>
