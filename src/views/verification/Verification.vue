@@ -32,7 +32,8 @@ const caseFields = [
 ]
 const resultFields = [['methodName', '验证方法（例如角色评审、原型测试）'], ['actual', '实际观察结果'], ['outcome', '判定 PASS 或 FAIL'], ['evidencePath', '证据文件或记录位置']]
 const feedbackFields = [['rawFeedback', '原始反馈'], ['facts', '观察事实', '', true], ['hypothesis', '待验证假设', '', true], ['changeNote', '变更建议与影响'], ['requirementIds', '原版本需求记录 ID，多个用英文逗号分隔']]
-const decisionFields = [['reviewer', '审核人'], ['approved', '批准填 yes，退回填 no'], ['newVersionId', 'B 已批准的新版本 ID（批准时必填）', '', true]]
+const decisionFields = [['reviewer', '审核人'], ['approved', '批准填 yes，退回填 no'], ['newVersionId', '已有新批准版本 ID（可稍后关联）', '', true]]
+const linkFields = [['newVersionId', 'B 新批准版本 ID']]
 const sampleFields = [['sampleNo', '样本编号'], ['question', '问题'], ['referenceAnswer', '人工参照（仅用于评估）'], ['userFeedback', '使用者反馈', '', true]]
 const reviewFields = [['supported', '有有效出处的结论数'], ['checked', '核查结论数'], ['correct', '正确项数'], ['assessed', '评估项数'], ['reviewer', '评估人'], ['userFeedback', '使用者反馈'], ['errors', '错误案例', '', true], ['causes', '原因分析', '', true], ['improvement', '改进措施', '', true], ['limitations', '实验局限', '', true]]
 
@@ -168,8 +169,9 @@ async function inspectCall(id) {
       <template v-if="tab === 1 && versionId">
         <h2>提交反馈</h2><ActionForm :key="'feedback-' + versionId" :fields="feedbackFields" :busy="busy" label="提交人工审核" @submit="addFeedback" />
         <label for="feedback-record">反馈记录</label><select id="feedback-record" v-model="feedbackId"><option v-for="f in feedback" :key="f.id" :value="String(f.id)">{{ f.id }}（{{ f.state }}）{{ f.rawFeedback }}</option></select>
-        <h2>批准或退回变更</h2><p>新版本由 B 模块建立并批准。此处关联新版本后，可重新生成文档并登记回归实测。</p>
+        <h2>批准或退回变更</h2><p>先由人工批准本次变更，再由 B 建立并批准新版本。关联该版本后，可重新生成文档并登记回归实测。</p>
         <ActionForm :key="'decision-' + feedbackId" :fields="decisionFields" :busy="busy || !feedbackId" label="保存审核决定" @submit="decide" />
+        <ActionForm :key="'link-' + feedbackId" :fields="linkFields" :busy="busy || !feedbackId" label="关联新批准版本" @submit="data => action(async () => { await api.associateFeedbackVersion(feedbackId, data.newVersionId); await refresh() })" />
         <button :disabled="busy || !feedbackId" @click="inspectFeedback">查询变更影响与回归</button>
         <button :disabled="busy || !feedbackId" @click="action(async () => { await api.regenerateFeedback(feedbackId, ['ANALYSIS_REPORT', 'PRD', 'SRS', 'REQUIREMENTS', 'TEST_CASES', 'TRACE_MATRIX', 'CHANGE_LOG']) })">重新生成新版本文档</button>
         <template v-if="impact"><p>事实 {{ impact.feedback.facts }}</p><p>假设 {{ impact.feedback.hypothesis }}</p><p>原版本 {{ impact.feedback.versionId }} → 新版本 {{ impact.feedback.newVersionId || '待批准' }}</p>
