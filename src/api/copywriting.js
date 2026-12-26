@@ -12,7 +12,10 @@ export function importWorkbook(run, file, source) {
   data.append('source', source)
   return http.post(batches(run), data)
 }
+export const exportUrl = (run, id) => '/api' + batch(run, id) + '/export'
+export const supplement = (run, id, line, facts, source) => http.post(row(run, id, line) + '/supplement', { facts, source })
 export const generateRow = (run, id, line) => http.post(row(run, id, line) + '/generate')
+export const reviseRow = (run, id, line, previous) => http.post(row(run, id, line) + '/revise', { previous })
 export const checkRow = (run, id, line) => http.post(row(run, id, line) + '/check')
 export const editRow = (run, id, line, text, previous) => http.put(row(run, id, line), { text, previous })
 export const authorize = (run, id, reviewer, selection) => http.post(batch(run, id) + '/authorize', { reviewer, selection })
